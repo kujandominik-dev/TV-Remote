@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0d0d18" />
+  <title>TV Remote</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #0d0d18;
+      --surface:     #161626;
+      --surface2:    #1e1e32;
+      --border:      #2c2c46;
+      --accent:      #7c6af7;
+      --accent-dim:  rgba(124,106,247,.25);
+      --accent-glow: rgba(124,106,247,.45);
+      --text:        #dcdcf0;
+      --text-dim:    #7070a0;
+      --ok:          #00d2aa;
+      --danger:      #ff4d6d;
+      --btn-h:       52px;
+      --radius:      14px;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    #app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      height: 100vh; /* fallback */
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    /* ── Header ─────────────────────────────────────── */
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px 10px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .header-title {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: .5px;
+      flex: 1;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      transition: background .3s, box-shadow .3s;
+    }
+    .dot.on  { background: var(--ok);    box-shadow: 0 0 6px var(--ok); }
+    .dot.off { background: var(--danger); }
+    .icon-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      width: 36px;
+      height: 36px;
+      font-size: 17px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background .15s;
+    }
+    .icon-btn:active { background: var(--accent-dim); }
+
+    /* ── Settings panel ──────────────────────────────── */
+    .settings {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      overflow: hidden;
+      max-height: 0;
+      transition: max-height .3s ease, padding .3s ease;
+      flex-shrink: 0;
+    }
+    .settings.open { max-height: 160px; padding: 12px 16px; }
+    .settings-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .settings-row:last-child { margin-bottom: 0; }
+    .settings-row label {
+      font-size: 13px;
+      color: var(--text-dim);
+      white-space: nowrap;
+      min-width: 110px;
+    }
+    input[type="text"] {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 15px;
+      outline: none;
+      min-width: 0;
+    }
+    input[type="text"]:focus { border-color: var(--accent); }
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+    }
+    .pill-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity .15s;
+    }
+    .pill-btn:active { opacity: .75; }
+    .pill-btn.secondary {
+      background: var(--surface2);
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+    }
+
+    /* ── Tabs ────────────────────────────────────────── */
+    .tabs {
+      display: flex;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .tab {
+      flex: 1;
+      padding: 10px;
+      background: none;
+      border: none;
+      color: var(--text-dim);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: color .2s, border-color .2s;
+    }
+    .tab.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    /* ── Tab contents ────────────────────────────────── */
+    .tab-content { display: none; flex: 1; flex-direction: column; overflow: hidden; }
+    .tab-content.active { display: flex; }
+
+    /* ── Touchpad ────────────────────────────────────── */
+    .touchpad-wrap {
+      flex: 1;
+      padding: 12px 16px;
+      display: flex;
+      align-items: stretch;
+    }
+    .touchpad {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      position: relative;
+      overflow: hidden;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .touchpad::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: radial-gradient(ellipse at center, rgba(124,106,247,.06) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .touchpad-hint {
+      font-size: 12px;
+      color: var(--text-dim);
+      text-align: center;
+      line-height: 1.6;
+      pointer-events: none;
+    }
+    .ripple {
+      position: absolute;
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: var(--accent-glow);
+      transform: translate(-50%, -50%) scale(0);
+      pointer-events: none;
+      opacity: 0;
+    }
+    .ripple.pop {
+      animation: ripple-anim .45s ease-out forwards;
+    }
+    @keyframes ripple-anim {
+      0%   { transform: translate(-50%,-50%) scale(0); opacity: 1; }
+      100% { transform: translate(-50%,-50%) scale(3); opacity: 0; }
+    }
+    .scroll-indicator {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      font-size: 10px;
+      color: var(--accent);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s;
+    }
+    .scroll-indicator.show { opacity: 1; }
+
+    /* ── D-Pad ───────────────────────────────────────── */
+    .dpad-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+    .dpad {
+      display: grid;
+      grid-template-areas:
+        ".    up   ."
+        "left ok  right"
+        ".   down  .";
+      grid-template-columns: 1fr 1fr 1fr;
+      grid-template-rows: 1fr 1fr 1fr;
+      gap: 6px;
+      width: min(240px, 70vw);
+      aspect-ratio: 1;
+    }
+    .dpad-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: var(--radius);
+      font-size: 20px;
+      cursor: pointer;
+      transition: background .12s, transform .1s;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .dpad-btn:active { background: var(--accent-dim); transform: scale(.92); }
+    .dpad-btn.ok {
+      background: var(--accent);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      border-color: transparent;
+      box-shadow: 0 0 16px var(--accent-glow);
+    }
+    .dpad-btn.ok:active { opacity: .8; }
+    [data-dir="up"]    { grid-area: up; }
+    [data-dir="left"]  { grid-area: left; }
+    [data-dir="ok"]    { grid-area: ok; }
+    [data-dir="right"] { grid-area: right; }
+    [data-dir="down"]  { grid-area: down; }
+
+    /* ── Bottom control grid ─────────────────────────── */
+    .controls {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .ctrl-row {
+      display: flex;
+      gap: 8px;
+    }
+    .ctrl-btn {
+      flex: 1;
+      height: var(--btn-h);
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: var(--radius);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .12s, transform .1s;
+      display: flex; align-items: center; justify-content: center;
+      gap: 4px;
+    }
+    .ctrl-btn:active { background: var(--accent-dim); transform: scale(.95); }
+    .ctrl-btn.accent {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .ctrl-btn.power:active { background: rgba(255,77,109,.2); border-color: var(--danger); }
+
+    /* ── Text input modal ────────────────────────────── */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.7);
+      z-index: 100;
+      align-items: flex-end;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      background: var(--surface);
+      border-radius: 20px 20px 0 0;
+      padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+    }
+    .modal h3 { margin-bottom: 14px; font-size: 16px; }
+    .modal input[type="text"] { width: 100%; margin-bottom: 12px; }
+    .modal-btns { display: flex; gap: 10px; }
+
+    /* ── Toast ───────────────────────────────────────── */
+    .toast {
+      position: fixed;
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 13px;
+      z-index: 200;
+      white-space: nowrap;
+      pointer-events: none;
+      transition: transform .3s, opacity .3s;
+      opacity: 0;
+      max-width: 90vw;
+      text-align: center;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    .toast.ok   { border-color: var(--ok);     color: var(--ok); }
+    .toast.err  { border-color: var(--danger);  color: var(--danger); }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="dot" id="dot"></div>
+    <span class="header-title">TV Remote</span>
+    <button class="icon-btn" id="kb-btn" title="Type text" onclick="openTextModal()">⌨</button>
+    <button class="icon-btn" onclick="toggleSettings()">&#9881;</button>
+  </div>
+
+  <!-- Settings -->
+  <div class="settings" id="settings">
+    <div class="settings-row">
+      <input type="text" id="tv-ip" placeholder="TV IP  e.g. 192.168.1.50" inputmode="decimal" />
+      <button class="pill-btn" id="connect-btn" onclick="doConnect()">Connect</button>
+      <button class="pill-btn secondary" onclick="doDisconnect()">&#9421;</button>
+    </div>
+    <div class="settings-row">
+      <label>Sensitivity: <strong id="sens-val">3</strong>x</label>
+      <input type="range" id="sensitivity" min="1" max="8" value="3"
+             oninput="sensitivity=+this.value;document.getElementById('sens-val').textContent=this.value" />
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('touchpad')">Touchpad</button>
+    <button class="tab"        onclick="switchTab('dpad')">D-Pad</button>
+  </div>
+
+  <!-- Touchpad tab -->
+  <div id="tab-touchpad" class="tab-content active">
+    <div class="touchpad-wrap">
+      <div class="touchpad" id="touchpad">
+        <div class="touchpad-hint">Drag to move cursor<br>Tap to click &nbsp;·&nbsp; 2 fingers to scroll</div>
+        <div class="ripple" id="ripple"></div>
+        <div class="scroll-indicator" id="scroll-ind">SCROLL</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- D-Pad tab -->
+  <div id="tab-dpad" class="tab-content">
+    <div class="dpad-wrap">
+      <div class="dpad">
+        <button class="dpad-btn" data-dir="up"    onclick="key('up')">&#9650;</button>
+        <button class="dpad-btn" data-dir="left"  onclick="key('left')">&#9664;</button>
+        <button class="dpad-btn ok" data-dir="ok" onclick="key('select')">OK</button>
+        <button class="dpad-btn" data-dir="right" onclick="key('right')">&#9654;</button>
+        <button class="dpad-btn" data-dir="down"  onclick="key('down')">&#9660;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom controls (shared) -->
+  <div class="controls">
+    <div class="ctrl-row">
+      <button class="ctrl-btn" onclick="key('back')">&#8592; Back</button>
+      <button class="ctrl-btn" onclick="key('home')">&#8962; Home</button>
+      <button class="ctrl-btn" onclick="key('recent')">&#9707; Apps</button>
+      <button class="ctrl-btn power" onclick="key('power')">&#9211;</button>
+    </div>
+    <div class="ctrl-row">
+      <button class="ctrl-btn" onclick="key('prev')">&#9664;&#9664;</button>
+      <button class="ctrl-btn" onclick="key('rewind')">&#8676;</button>
+      <button class="ctrl-btn accent" onclick="key('play')">&#9654; &#9646;&#9646;</button>
+      <button class="ctrl-btn" onclick="key('ff')">&#8677;</button>
+      <button class="ctrl-btn" onclick="key('next')">&#9654;&#9654;</button>
+    </div>
+    <div class="ctrl-row">
+      <button class="ctrl-btn" onclick="key('voldown')">&#8722; Vol</button>
+      <button class="ctrl-btn" onclick="key('mute')">&#128263;</button>
+      <button class="ctrl-btn" onclick="key('volup')">&#43; Vol</button>
+    </div>
+  </div>
+</div>
+
+<!-- Text input modal -->
+<div class="modal-backdrop" id="text-modal" onclick="closeTextModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <h3>Type text to TV</h3>
+    <input type="text" id="text-input" placeholder="Enter text..." />
+    <div class="modal-btns">
+      <button class="pill-btn" style="flex:1" onclick="sendText()">Send</button>
+      <button class="pill-btn secondary" onclick="closeTextModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  // ── State ─────────────────────────────────────────────
+  let ws = null;
+  let connected = false;
+  let sensitivity = 3;
+  let settingsOpen = false;
+  let toastTimer = null;
+
+  const $ = (id) => document.getElementById(id);
+
+  // ── WebSocket ─────────────────────────────────────────
+  function connect() {
+    if (ws) { try { ws.close(); } catch (_) {} }
+    ws = new WebSocket(`ws://${location.host}`);
+
+    ws.onopen = () => {};
+    ws.onclose = () => {
+      setConnected(false);
+      setTimeout(connect, 3000);
+    };
+    ws.onerror = () => {};
+    ws.onmessage = (e) => {
+      let msg;
+      try { msg = JSON.parse(e.data); } catch { return; }
+      if (msg.type === 'status') {
+        setConnected(msg.connected);
+        if (msg.tvIP) $('tv-ip').value = msg.tvIP;
+        if (msg.connected) toast('Connected to ' + msg.tvIP, 'ok');
+        else if (msg.tvIP) toast('Could not connect — check IP & ADB', 'err');
+      } else if (msg.type === 'error') {
+        toast(msg.message, 'err');
+      }
+    };
+  }
+
+  function send(data) {
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data));
+  }
+
+  // ── UI helpers ────────────────────────────────────────
+  function setConnected(val) {
+    connected = val;
+    const dot = $('dot');
+    dot.className = 'dot ' + (val ? 'on' : 'off');
+    $('connect-btn').textContent = val ? 'Reconnect' : 'Connect';
+  }
+
+  function toast(msg, type = '') {
+    const el = $('toast');
+    el.textContent = msg;
+    el.className = 'toast show' + (type ? ' ' + type : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+  }
+
+  window.toggleSettings = () => {
+    settingsOpen = !settingsOpen;
+    $('settings').classList.toggle('open', settingsOpen);
+    const savedIP = localStorage.getItem('tvIP');
+    if (savedIP && !$('tv-ip').value) $('tv-ip').value = savedIP;
+  };
+
+  window.switchTab = (name) => {
+    document.querySelectorAll('.tab').forEach((t, i) => {
+      t.classList.toggle('active', (i === 0) === (name === 'touchpad'));
+    });
+    document.querySelectorAll('.tab-content').forEach((c) => {
+      c.classList.toggle('active', c.id === 'tab-' + name);
+    });
+  };
+
+  window.doConnect = () => {
+    const ip = $('tv-ip').value.trim();
+    if (!ip) { toast('Enter TV IP address', 'err'); return; }
+    localStorage.setItem('tvIP', ip);
+    toast('Connecting…');
+    send({ type: 'connect', ip });
+  };
+
+  window.doDisconnect = () => send({ type: 'disconnect' });
+
+  window.key = (k) => {
+    if (!connected) { toast('Not connected', 'err'); return; }
+    send({ type: 'key', key: k });
+  };
+
+  // ── Text input modal ──────────────────────────────────
+  window.openTextModal = () => {
+    $('text-modal').classList.add('open');
+    setTimeout(() => $('text-input').focus(), 100);
+  };
+  window.closeTextModal = (e) => {
+    if (!e || e.target === $('text-modal')) $('text-modal').classList.remove('open');
+  };
+  window.sendText = () => {
+    const text = $('text-input').value;
+    if (!text) return;
+    if (!connected) { toast('Not connected', 'err'); return; }
+    send({ type: 'text', text });
+    $('text-input').value = '';
+    $('text-modal').classList.remove('open');
+    toast('Text sent');
+  };
+  $('text-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') window.sendText();
+  });
+
+  // ── Touchpad ──────────────────────────────────────────
+  const pad    = $('touchpad');
+  const ripple = $('ripple');
+  const scrollInd = $('scroll-ind');
+
+  let startX, startY, lastX, lastY, startTime;
+  let dragging = false;
+  let scrolling = false;
+  let lastPinchY = null;
+  let scrollIndTimer = null;
+
+  const TAP_DIST = 12;  // px threshold before drag starts
+  const TAP_TIME = 280; // ms threshold for tap
+
+  function showRipple(x, y) {
+    const rect = pad.getBoundingClientRect();
+    ripple.style.left = (x - rect.left) + 'px';
+    ripple.style.top  = (y - rect.top)  + 'px';
+    ripple.classList.remove('pop');
+    void ripple.offsetWidth; // reflow
+    ripple.classList.add('pop');
+  }
+
+  function showScrollInd() {
+    scrollInd.classList.add('show');
+    clearTimeout(scrollIndTimer);
+    scrollIndTimer = setTimeout(() => scrollInd.classList.remove('show'), 600);
+  }
+
+  pad.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    if (e.touches.length === 1) {
+      const t = e.touches[0];
+      startX = lastX = t.clientX;
+      startY = lastY = t.clientY;
+      startTime = Date.now();
+      dragging = false;
+      scrolling = false;
+      lastPinchY = null;
+    } else if (e.touches.length === 2) {
+      dragging = false;
+      scrolling = true;
+      lastPinchY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+    }
+  }, { passive: false });
+
+  pad.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+
+    if (e.touches.length === 2) {
+      // Two-finger scroll
+      scrolling = true;
+      dragging = false;
+      const avgY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      if (lastPinchY !== null) {
+        const delta = Math.round((avgY - lastPinchY) * sensitivity);
+        if (delta !== 0) {
+          send({ type: 'scroll', dx: 0, dy: -delta }); // natural scroll
+          showScrollInd();
+        }
+      }
+      lastPinchY = avgY;
+      return;
+    }
+
+    if (scrolling) return;
+
+    const t = e.touches[0];
+    const dx = (t.clientX - lastX) * sensitivity;
+    const dy = (t.clientY - lastY) * sensitivity;
+    const dist = Math.hypot(t.clientX - startX, t.clientY - startY);
+
+    if (!dragging && dist > TAP_DIST) dragging = true;
+
+    if (dragging && (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5)) {
+      send({ type: 'move', dx, dy });
+    }
+
+    lastX = t.clientX;
+    lastY = t.clientY;
+  }, { passive: false });
+
+  pad.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    const elapsed = Date.now() - startTime;
+
+    if (!dragging && !scrolling && elapsed < TAP_TIME && e.changedTouches.length === 1) {
+      const t = e.changedTouches[0];
+      showRipple(t.clientX, t.clientY);
+      if (!connected) { toast('Not connected', 'err'); return; }
+      send({ type: 'tap' });
+    }
+
+    dragging = false;
+    scrolling = false;
+    lastPinchY = null;
+  }, { passive: false });
+
+  pad.addEventListener('touchcancel', () => {
+    dragging = false;
+    scrolling = false;
+    lastPinchY = null;
+  }, { passive: false });
+
+  // ── Init ──────────────────────────────────────────────
+  const savedIP = localStorage.getItem('tvIP');
+  if (savedIP) $('tv-ip').value = savedIP;
+
+  connect();
+})();
+</script>
+</body>
+</html>
